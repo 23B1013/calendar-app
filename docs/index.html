@@ -1,0 +1,528 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<title>Minimal Calendar</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+:root {
+  --accent:#2563eb;
+  --light:#f5f7fa;
+  --border:#d9dde3;
+  --danger:#dc2626;
+}
+body {
+  font-family: system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans JP",sans-serif;
+  margin:0;
+  background:var(--light);
+  color:#1e293b;
+}
+header {
+  display:flex;
+  gap:.75rem;
+  align-items:center;
+  padding:.75rem 1rem;
+  background:#ffffffaa;
+  backdrop-filter:blur(8px);
+  position:sticky;
+  top:0;
+  border-bottom:1px solid var(--border);
+}
+h1 { font-size:1.1rem; margin:0 .5rem 0 0; font-weight:600; }
+button, select {
+  cursor:pointer;
+  border:1px solid var(--border);
+  background:#fff;
+  padding:.45rem .7rem;
+  border-radius:6px;
+  font-size:.8rem;
+  display:inline-flex;
+  align-items:center;
+  gap:.35rem;
+}
+button:hover { background:#f1f5f9; }
+#monthLabel {
+  font-weight:600;
+  min-width:8.5rem;
+  text-align:center;
+}
+main {
+  padding:1rem;
+  max-width:1000px;
+  margin:0 auto;
+}
+.calendar-grid {
+  display:grid;
+  gap:4px;
+  grid-template-columns: repeat(7,1fr);
+}
+.dow {
+  font-size:.7rem;
+  text-transform:uppercase;
+  text-align:center;
+  padding:.35rem 0;
+  font-weight:600;
+  letter-spacing:.05em;
+  color:#475569;
+}
+.cell {
+  background:#fff;
+  border:1px solid var(--border);
+  min-height:90px;
+  display:flex;
+  flex-direction:column;
+  padding:4px;
+  position:relative;
+  border-radius:6px;
+  overflow:hidden;
+  transition:.15s;
+}
+.cell.other-month { background:#f1f5f9; color:#94a3b8; }
+.cell.today { box-shadow:0 0 0 2px var(--accent) inset; }
+.cell:hover {
+  transform:translateY(-2px);
+  box-shadow:0 4px 10px -2px rgba(0,0,0,.08);
+  z-index:5;
+}
+.day-number {
+  font-size:.75rem;
+  font-weight:600;
+  margin-bottom:2px;
+}
+.events {
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  overflow:auto;
+  scrollbar-width:none;
+}
+.event {
+  background: var(--accent);
+  color:#fff;
+  font-size:.55rem;
+  line-height:1.2;
+  padding:2px 4px;
+  border-radius:4px;
+  cursor:pointer;
+  display:inline-block;
+  max-width:100%;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  overflow:hidden;
+}
+.event[data-category="task"] { background:#0d9488; }
+.event[data-category="alert"] { background:var(--danger); }
+.add-btn {
+  position:absolute;
+  bottom:4px;
+  right:4px;
+  border:none;
+  background:#fff;
+  border-radius:50%;
+  width:22px;
+  height:22px;
+  font-size:16px;
+  line-height:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:var(--accent);
+  box-shadow:0 0 0 1px var(--border);
+}
+.add-btn:hover { background:var(--accent); color:#fff; }
+dialog {
+  border:none;
+  border-radius:12px;
+  padding:1.2rem 1.2rem 1rem;
+  max-width:360px;
+  width:100%;
+  box-shadow:0 20px 40px -10px rgba(0,0,0,.25);
+}
+dialog::backdrop {
+  background:rgba(15,23,42,.35);
+  backdrop-filter:blur(3px);
+}
+form { display:flex; flex-direction:column; gap:.75rem; }
+label {
+  font-size:.7rem;
+  font-weight:600;
+  letter-spacing:.04em;
+  color:#475569;
+  text-transform:uppercase;
+}
+input[type="text"], textarea, select, input[type="datetime-local"] {
+  width:100%; border:1px solid var(--border); border-radius:6px;
+  padding:.55rem .6rem; font-size:.85rem; background:#fff;
+}
+textarea { resize:vertical; min-height:70px; }
+.actions { display:flex; gap:.5rem; justify-content:flex-end; margin-top:.3rem; }
+.primary { background:var(--accent); color:#fff; border:1px solid var(--accent); }
+.primary:hover { filter:brightness(.92); }
+.danger { background:var(--danger); color:#fff; border:1px solid var(--danger); }
+.flex { display:flex; gap:.5rem; }
+.grow { flex:1; }
+footer {
+  margin:2rem 0 3rem;
+  text-align:center;
+  font-size:.65rem;
+  color:#64748b;
+}
+@media (max-width:800px){ .cell { min-height:75px; } }
+@media (max-width:600px){
+  header { flex-wrap:wrap; }
+  #monthLabel { order:1; flex:1 0 100%; margin-top:4px; }
+}
+</style>
+</head>
+<body>
+  <header>
+    <h1>Calendar</h1>
+    <button id="prevBtn" title="前の月">&#9664;</button>
+    <div id="monthLabel"></div>
+    <button id="nextBtn" title="次の月">&#9654;</button>
+    <button id="todayBtn">今日</button>
+    <select id="storageMode">
+      <option value="local">LocalStorage</option>
+      <option value="api">API</option>
+    </select>
+    <button id="exportBtn">Export JSON</button>
+    <input type="file" id="importFile" style="display:none" />
+    <button id="importBtn">Import</button>
+  </header>
+  <main>
+    <div class="calendar-grid" id="calendarHead"></div>
+    <div class="calendar-grid" id="calendarBody"></div>
+  </main>
+
+  <dialog id="eventDialog">
+    <form id="eventForm" method="dialog">
+      <input type="hidden" name="id" />
+      <input type="hidden" name="date" />
+      <div>
+        <label>タイトル</label>
+        <input type="text" name="title" required maxlength="60" placeholder="予定名" />
+      </div>
+      <div class="flex">
+        <div class="grow">
+          <label>開始日時</label>
+          <input type="datetime-local" name="start" required />
+        </div>
+        <div class="grow">
+          <label>終了日時</label>
+          <input type="datetime-local" name="end" required />
+        </div>
+      </div>
+      <div>
+        <label>カテゴリ</label>
+        <select name="category">
+          <option value="default">通常</option>
+          <option value="task">タスク</option>
+          <option value="alert">重要</option>
+        </select>
+      </div>
+      <div>
+        <label>メモ</label>
+        <textarea name="note" placeholder="補足"></textarea>
+      </div>
+      <div class="actions">
+        <button type="button" id="deleteBtn" class="danger" style="display:none">削除</button>
+        <button type="button" id="cancelBtn">キャンセル</button>
+        <button class="primary" id="saveBtn">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer>
+    Minimal Calendar - LocalStorage / API 両対応 (API: backend/app.py 起動で使用可)
+  </footer>
+
+<script>
+const state = {
+  current: new Date(),
+  events: [],
+  mode: 'local'
+};
+const API_BASE = 'http://localhost:5001/api';
+
+const els = {
+  monthLabel: document.getElementById('monthLabel'),
+  calendarHead: document.getElementById('calendarHead'),
+  calendarBody: document.getElementById('calendarBody'),
+  prev: document.getElementById('prevBtn'),
+  next: document.getElementById('nextBtn'),
+  today: document.getElementById('todayBtn'),
+  storageMode: document.getElementById('storageMode'),
+  dialog: document.getElementById('eventDialog'),
+  form: document.getElementById('eventForm'),
+  deleteBtn: document.getElementById('deleteBtn'),
+  cancelBtn: document.getElementById('cancelBtn'),
+  saveBtn: document.getElementById('saveBtn'),
+  exportBtn: document.getElementById('exportBtn'),
+  importBtn: document.getElementById('importBtn'),
+  importFile: document.getElementById('importFile')
+};
+const DOW = ['日','月','火','水','木','金','土'];
+
+function pad(n){ return n.toString().padStart(2,'0'); }
+function ymd(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+
+function loadLocal(){
+  const raw = localStorage.getItem('calendarEventsV1');
+  state.events = raw ? JSON.parse(raw) : [];
+}
+function saveLocal(){
+  localStorage.setItem('calendarEventsV1', JSON.stringify(state.events));
+}
+
+async function loadFromAPI(year, month){
+  const ym = year + '-' + String(month+1).padStart(2,'0');
+  const res = await fetch(`${API_BASE}/events?month=${ym}`);
+  if(!res.ok) throw new Error('API load failed');
+  state.events = await res.json();
+}
+
+function renderHeader(){
+  els.monthLabel.textContent = state.current.getFullYear() + '年 ' + (state.current.getMonth()+1)+'月';
+  els.calendarHead.innerHTML='';
+  DOW.forEach(d=>{
+    const div=document.createElement('div');
+    div.className='dow';
+    div.textContent=d;
+    els.calendarHead.appendChild(div);
+  });
+}
+function getMonthMatrix(year, month){
+  const first = new Date(year, month,1);
+  const firstDow = first.getDay();
+  const start = new Date(year, month, 1-firstDow);
+  const arr=[];
+  for(let i=0;i<42;i++){
+    arr.push(new Date(start.getFullYear(), start.getMonth(), start.getDate()+i));
+  }
+  return arr;
+}
+function renderBody(){
+  els.calendarBody.innerHTML='';
+  const y=state.current.getFullYear();
+  const m=state.current.getMonth();
+  const matrix=getMonthMatrix(y,m);
+  const todayStr = ymd(new Date());
+  matrix.forEach(date=>{
+    const dateStr=ymd(date);
+    const cell=document.createElement('div');
+    cell.className='cell';
+    if(date.getMonth()!==m) cell.classList.add('other-month');
+    if(dateStr===todayStr) cell.classList.add('today');
+
+    const dn=document.createElement('div');
+    dn.className='day-number';
+    dn.textContent=date.getDate();
+    cell.appendChild(dn);
+
+    const box=document.createElement('div');
+    box.className='events';
+    const evts=state.events.filter(e=>e.dateKey===dateStr);
+    evts.slice(0,4).forEach(e=>{
+      const span=document.createElement('div');
+      span.className='event';
+      span.dataset.category = e.category || 'default';
+      span.textContent=e.title;
+      span.title=e.title;
+      span.addEventListener('click',ev=>{
+        ev.stopPropagation();
+        openDialog(dateStr,e.id);
+      });
+      box.appendChild(span);
+    });
+    if(evts.length>4){
+      const more=document.createElement('div');
+      more.className='event';
+      more.style.background='#475569';
+      more.textContent='+'+(evts.length-4);
+      box.appendChild(more);
+    }
+    cell.appendChild(box);
+
+    const add=document.createElement('button');
+    add.className='add-btn';
+    add.type='button';
+    add.textContent='+';
+    add.addEventListener('click',ev=>{
+      ev.stopPropagation();
+      openDialog(dateStr,null);
+    });
+    cell.appendChild(add);
+
+    cell.addEventListener('dblclick',()=>openDialog(dateStr,null));
+    els.calendarBody.appendChild(cell);
+  });
+}
+function render(){
+  renderHeader();
+  renderBody();
+}
+
+function openDialog(dateStr,eventId){
+  const editing = eventId ? state.events.find(e=>e.id===eventId):null;
+  els.form.reset();
+  els.form.elements['date'].value = dateStr;
+  els.deleteBtn.style.display = editing ? 'inline-block':'none';
+  if(editing){
+    els.form.elements['id'].value = editing.id;
+    els.form.elements['title'].value = editing.title;
+    els.form.elements['start'].value = editing.start.slice(0,16);
+    els.form.elements['end'].value = editing.end.slice(0,16);
+    els.form.elements['category'].value = editing.category || 'default';
+    els.form.elements['note'].value = editing.note || '';
+  } else {
+    const start=dateStr+'T09:00';
+    const end=dateStr+'T10:00';
+    els.form.elements['start'].value=start;
+    els.form.elements['end'].value=end;
+  }
+  els.dialog.showModal();
+}
+function closeDialog(){ els.dialog.close(); }
+
+async function upsertEvent(data){
+  if(state.mode==='api'){
+    if(data.id){
+      const r=await fetch(`${API_BASE}/events/${data.id}`,{
+        method:'PUT',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(data)
+      });
+      if(!r.ok){ alert('更新失敗'); return; }
+    }else{
+      const r=await fetch(`${API_BASE}/events`,{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(data)
+      });
+      if(!r.ok){ alert('作成失敗'); return; }
+      const created=await r.json();
+      data.id=created.id;
+    }
+    await loadFromAPI(state.current.getFullYear(), state.current.getMonth());
+  } else {
+    if(data.id){
+      const idx=state.events.findIndex(e=>e.id===data.id);
+      if(idx>-1) state.events[idx]=data;
+    } else {
+      data.id=crypto.randomUUID();
+      state.events.push(data);
+    }
+    saveLocal();
+  }
+  render();
+}
+async function deleteEvent(id){
+  if(state.mode==='api'){
+    const r=await fetch(`${API_BASE}/events/${id}`,{method:'DELETE'});
+    if(!r.ok){ alert('削除失敗'); return; }
+    await loadFromAPI(state.current.getFullYear(), state.current.getMonth());
+  } else {
+    state.events = state.events.filter(e=>e.id!==id);
+    saveLocal();
+  }
+  render();
+}
+
+els.saveBtn.addEventListener('click',async ev=>{
+  ev.preventDefault();
+  const f=els.form.elements;
+  const id=f['id'].value || null;
+  const title=f['title'].value.trim();
+  if(!title) return alert('タイトル必須');
+  const start=f['start'].value;
+  const end=f['end'].value;
+  if(end<start) return alert('終了が開始より前です');
+  const dateKey=f['date'].value;
+  const category=f['category'].value;
+  const note=f['note'].value.trim();
+  await upsertEvent({id,title,start,end,dateKey,category,note});
+  closeDialog();
+});
+els.cancelBtn.addEventListener('click',ev=>{
+  ev.preventDefault(); closeDialog();
+});
+els.deleteBtn.addEventListener('click',async ev=>{
+  ev.preventDefault();
+  const id=els.form.elements['id'].value;
+  if(id && confirm('削除しますか？')){
+    await deleteEvent(id);
+    closeDialog();
+  }
+});
+
+async function changeMonth(offset){
+  state.current = new Date(state.current.getFullYear(), state.current.getMonth()+offset, 1);
+  if(state.mode==='api'){
+    try{ await loadFromAPI(state.current.getFullYear(), state.current.getMonth()); }catch(e){ console.warn(e); }
+  }
+  render();
+}
+els.prev.addEventListener('click',()=>changeMonth(-1));
+els.next.addEventListener('click',()=>changeMonth(1));
+els.today.addEventListener('click',async ()=>{
+  state.current=new Date();
+  if(state.mode==='api'){
+    try{ await loadFromAPI(state.current.getFullYear(), state.current.getMonth()); }catch(e){}
+  }
+  render();
+});
+
+els.storageMode.addEventListener('change', async ()=>{
+  state.mode = els.storageMode.value;
+  if(state.mode === 'api'){
+    try{
+      await loadFromAPI(state.current.getFullYear(), state.current.getMonth());
+    }catch(e){
+      alert('API 読込失敗: サーバが起動していないか CORS。local に戻します。');
+      state.mode='local';
+      els.storageMode.value='local';
+      loadLocal();
+    }
+  } else {
+    loadLocal();
+  }
+  render();
+});
+
+els.exportBtn.addEventListener('click', ()=>{
+  const blob=new Blob([JSON.stringify(state.events,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='events-export.json';
+  a.click();
+});
+els.importBtn.addEventListener('click',()=>els.importFile.click());
+els.importFile.addEventListener('change',ev=>{
+  const file=ev.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const data=JSON.parse(reader.result);
+      if(Array.isArray(data)){
+        state.events=data;
+        if(state.mode==='local') saveLocal();
+        render();
+        alert('インポート完了');
+      }else alert('不正な形式');
+    }catch(err){ alert('JSON パース失敗'); }
+  };
+  reader.readAsText(file);
+});
+
+async function init(){
+  if(state.mode==='api'){
+    try{ await loadFromAPI(state.current.getFullYear(), state.current.getMonth()); }
+    catch(e){ state.mode='local'; }
+  }
+  if(state.mode==='local') loadLocal();
+  render();
+}
+init();
+</script>
+</body>
+</html>
